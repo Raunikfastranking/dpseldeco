@@ -1,6 +1,16 @@
 <?php
 include "includes/apis.php";
- $videos = $testimonial_data['data']['sections'][2]['resolved_content']['media'] ?? [];
+
+$videos = [];
+foreach ($testimonial_data['data']['sections'] ?? [] as $section) {
+    if (($section['section_type'] ?? '') !== 'video') {
+        continue;
+    }
+    foreach (($section['resolved_content']['media'] ?? []) as $media) {
+        $videos[$media['id'] ?? count($videos)] = $media;
+    }
+}
+$videos = array_values($videos);
 
 ?>
 <html lang="en">
@@ -180,6 +190,52 @@ include "includes/apis.php";
             -webkit-line-clamp: unset;
             white-space: normal;
         }
+
+        .carousel-arrow {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 44px;
+            height: 44px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+            z-index: 20;
+            cursor: pointer;
+            border: none;
+            padding: 0;
+        }
+
+        .carousel-arrow--left {
+            left: -14px;
+            background: #ffffff;
+        }
+
+        .carousel-arrow--right {
+            right: -14px;
+            background: #D9A414;
+        }
+
+        @media (max-width: 640px) {
+            .carousel-arrow--left {
+                left: 0;
+            }
+
+            .carousel-arrow--right {
+                right: 0;
+            }
+        }
+
+        #videoTrack {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        #videoTrack::-webkit-scrollbar {
+            display: none;
+        }
     </style>
 
     <?php include "includes/header.php" ?>
@@ -236,11 +292,18 @@ include "includes/apis.php";
                                 <li class="tab-link" data-tab="tab-2">Video Testimonials</li>
                             </ul>
 
-                            <div id="tab-1" class="tab-content current Testimonials">
+                            <div id="tab-1" class="tab-content current Testimonials relative">
                                 <div class=" overflow-hidden mt-1" data-glide-el="track">
                                     <ul class="glide__slides">
                                         <?php
-                                        $testimonial_data =  $home_data['data']['sections'][10]['resolved_content']['items'] ?? [];
+                                        $testimonial_data = [];
+                                        foreach ($home_data['data']['sections'] ?? [] as $section) {
+                                            if (stripos($section['title'] ?? '', 'testimonial') !== false
+                                                && !empty($section['resolved_content']['items'])) {
+                                                $testimonial_data = $section['resolved_content']['items'];
+                                                break;
+                                            }
+                                        }
                                           if (empty($testimonial_data)) {
                                             echo "<p>No data available</p>";
                                         } else {
@@ -269,47 +332,80 @@ include "includes/apis.php";
                                         ?>
                                     </ul>
                                 </div>
+                                <div class="glide__arrows" data-glide-el="controls[nav]">
+                                    <button class="glide__arrow glide__arrow--left carousel-arrow carousel-arrow--left"
+                                        data-glide-dir="<" aria-label="Previous testimonial">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                            <path d="M15 18l-6-6 6-6" stroke="#003618" stroke-width="2.5"
+                                                stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </button>
+                                    <button class="glide__arrow glide__arrow--right carousel-arrow carousel-arrow--right"
+                                        data-glide-dir=">" aria-label="Next testimonial">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                            <path d="M9 6l6 6-6 6" stroke="#003618" stroke-width="2.5"
+                                                stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </button>
+                                </div>
                             </div>
 
-                            <div id="tab-2" class="tab-content Testimonials2">
-                                <div class=" overflow-hidden mt-1" data-glide-el="track">
-                                    <ul
-                                        class="mt-1 relative w-full overflow-hidden p-0 pb-5 whitespace-no-wrap flex gap-3 flex-no-wrap">
+                            <div id="tab-2" class="tab-content Testimonials2 relative">
+                                <ul id="videoTrack" class="flex gap-4 mt-1 p-0 list-none overflow-x-auto scroll-smooth snap-x snap-mandatory">
 
-                                        <?php
-                                       
+                                    <?php
+                                   
 
-                                        if (empty($videos)) {
-                                            echo "<p>No data available</p>";
-                                        } else {
-                                            foreach ($videos as $video) {
-                                                $videoUrl = $video["media_url"] ?? '';
-                                                $embedUrl = "";
+                                    if (empty($videos)) {
+                                        echo "<p>No data available</p>";
+                                    } else {
+                                        $video_index = 0;
+                                        foreach ($videos as $video) {
+                                            $videoUrl = $video["media_url"] ?? $video["page_link"] ?? '';
+                                            $embedUrl = "";
 
-                                                if (strpos($videoUrl, 'youtube') !== false) {
-                                                    // Extract video ID
-                                                    preg_match('/(youtu\.be\/|v=)([^&]+)/', $videoUrl, $matches);
-                                                    $videoId = $matches[2] ?? '';
-
-                                                    if ($videoId) {
-                                                        $embedUrl = "https://www.youtube.com/embed/" . $videoId;
-                                                    }
-                                                }
-                                                ?>
-                                                <li>
-                                                    <div class="w-full rounded-2xl shadow-lg sm:p-5 p-2">
-                                                        <iframe class="w-[100%] h-[300px]" src="<?php echo $embedUrl; ?>"
-                                                            allowfullscreen></iframe>
-                                                    </div>
-                                                </li>
-                                            <?php
+                                            if (!empty($videoUrl) && preg_match(
+                                                '/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([^&\?\/]+)/i',
+                                                $videoUrl,
+                                                $matches
+                                            )) {
+                                                $embedUrl = "https://www.youtube.com/embed/" . $matches[1];
                                             }
+                                            if (empty($embedUrl)) {
+                                                continue;
+                                            }
+                                            $video_index++;
+                                            ?>
+                                            <li class="snap-start shrink-0 w-full sm:w-[calc(50%-8px)]">
+                                                <div class="w-full rounded-2xl shadow-lg sm:p-5 p-2">
+                                                    <iframe class="w-[100%] h-[300px]" src="<?= $embedUrl ?>"
+                                                        title="Video Testimonial <?= $video_index ?>"
+                                                        frameborder="0"
+                                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                        allowfullscreen loading="lazy"></iframe>
+                                                </div>
+                                            </li>
+                                        <?php
                                         }
-                                        ?>
+                                    }
+                                    ?>
 
 
-                                    </ul>
-                                </div>
+                                </ul>
+                                <button id="videoPrev" class="carousel-arrow carousel-arrow--left"
+                                    aria-label="Previous video">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                        <path d="M15 18l-6-6 6-6" stroke="#003618" stroke-width="2.5"
+                                            stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                </button>
+                                <button id="videoNext" class="carousel-arrow carousel-arrow--right"
+                                    aria-label="Next video">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                                        <path d="M9 6l6 6-6 6" stroke="#003618" stroke-width="2.5"
+                                            stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -326,9 +422,6 @@ include "includes/apis.php";
 
     <script>
  
-        let glide1Initialized = false;
-        let glide2Initialized = false;
-
         function initGlide(selector, perViewCount) {
             return new Glide(selector, {
                 type: 'carousel',
@@ -357,7 +450,6 @@ include "includes/apis.php";
         
         const glide1 = initGlide('.Testimonials', 2);
         glide1.mount();
-        glide1Initialized = true;
 
         
         document.querySelectorAll('.tab-link').forEach(tab => {
@@ -372,14 +464,31 @@ include "includes/apis.php";
                 document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('current'));
                 document.getElementById(tabId).classList.add('current');
 
-                
-                if (tabId === 'tab-2' && !glide2Initialized) {
-                    const glide2 = initGlide('.Testimonials2', 2);
-                    glide2.mount();
-                    glide2Initialized = true;
+                if (typeof window.updateVideoArrows === 'function') {
+                    requestAnimationFrame(() => window.updateVideoArrows());
                 }
             });
         });
+
+        
+        const vTrack = document.getElementById('videoTrack');
+        const vPrev = document.getElementById('videoPrev');
+        const vNext = document.getElementById('videoNext');
+        if (vTrack && vPrev && vNext) {
+            const step = () => vTrack.clientWidth * 0.9;
+            vPrev.addEventListener('click', () => vTrack.scrollBy({ left: -step(), behavior: 'smooth' }));
+            vNext.addEventListener('click', () => vTrack.scrollBy({ left: step(), behavior: 'smooth' }));
+
+            const updateVideoArrows = () => {
+                const needed = vTrack.scrollWidth > vTrack.clientWidth + 4;
+                vPrev.style.display = needed ? 'flex' : 'none';
+                vNext.style.display = needed ? 'flex' : 'none';
+            };
+            window.updateVideoArrows = updateVideoArrows;
+            updateVideoArrows();
+            window.addEventListener('resize', updateVideoArrows);
+            window.addEventListener('load', updateVideoArrows);
+        }
     </script>
     <script>
         document.addEventListener("DOMContentLoaded", function () {
