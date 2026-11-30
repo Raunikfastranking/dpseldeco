@@ -52,6 +52,70 @@ if (!empty($slug) && !empty($blogData22['data'])) {
 </script>
 
     <?php include "includes/head.php" ?>
+    <style>
+        /* CMS editor content: restore list & typography styles that Tailwind's reset removes */
+        .blog-content ul {
+            list-style: disc;
+            margin: 1em 0;
+            padding-left: 2.5em;
+        }
+
+        .blog-content ol {
+            list-style: decimal;
+            margin: 1em 0;
+            padding-left: 2.5em;
+        }
+
+        .blog-content li {
+            margin: 0.35em 0;
+            padding-left: 0.25em;
+            /* Editor sets white-space:pre on li which turns tag newlines into real breaks */
+            white-space: normal !important;
+        }
+
+        /* Editor wraps li text in a block <p> — keep it on the marker line */
+        .blog-content li > p {
+            display: inline;
+            margin: 0;
+        }
+
+        .blog-content li ul,
+        .blog-content li ol {
+            margin: 0.35em 0;
+        }
+
+        .blog-content p {
+            margin: 1em 0;
+        }
+
+        .blog-content a {
+            color: #223B71;
+            text-decoration: underline;
+        }
+
+        .blog-content img {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .blog-content table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        .blog-content table td,
+        .blog-content table th {
+            border: 1px solid #d1d5db;
+            padding: 8px;
+        }
+
+        .blog-content blockquote {
+            border-left: 4px solid #d1d5db;
+            padding-left: 1em;
+            margin: 1em 0;
+            font-style: italic;
+        }
+    </style>
 </head>
 
 <body>
@@ -102,25 +166,29 @@ if (!empty($slug) && !empty($blogData22['data'])) {
                     </h1>
 
                     <!-- MAIN DESCRIPTION -->
-                    <p class="text-[#70747F] text-[20px] mb-10">
+                    <div class="blog-content text-[#70747F] text-[20px] mb-10">
                         <?= $selectedBlog['main_description'] ?>
-                    </p>
+                    </div>
 
                     <!-- BLOG SECTIONS -->
                     <?php foreach ($selectedBlog['blogdetails'] as $detail): ?>
                         <div class="mb-12">
 
+                            <?php if (!empty($detail['image_url'])): ?>
                             <img src="<?= $detail['image_url'] ?>"
                                 alt="<?= ms_image_alt($detail, 'Blog section image') ?>"
                                 class="w-full mb-4 rounded-[10px]" />
+                            <?php endif; ?>
 
+                            <?php if (!empty(trim((string)($detail['title'] ?? '')))): ?>
                             <h2 class="text-[#2B3C6B] text-[32px] md:leading-10 mt-3 font-semibold">
                                 <?= htmlspecialchars($detail['title']) ?>
                             </h2>
+                            <?php endif; ?>
 
-                            <p class="w-[90%] text-[#70747F] text-[20px] mt-2">
+                            <div class="blog-content w-[90%] text-[#70747F] text-[20px] mt-2">
                                 <?= $detail['description'] ?>
-                            </p>
+                            </div>
 
                         </div>
                     <?php endforeach; ?>
