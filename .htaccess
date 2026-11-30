@@ -50,14 +50,14 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 RewriteCond %{THE_REQUEST} \s/+([^.]+)\.php[\s?] [NC]
 RewriteRule ^ /%1 [R=301,L]
 
-# Internally rewrite clean URLs to actual .php files
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME}.php -f
-RewriteRule ^(.+)$ $1.php [L]
-# -----------------------------
-
 # Friendly URL rewrites
 RewriteRule ^home index.php [NC,L]
 RewriteRule ^blog/([A-Za-z0-9-]+)  detail.php?slug=$1  [NC,L]
 RewriteRule ^view/([A-Za-z0-9-]+)  detail-view.php?slug=$1  [NC,L]
+
+# Internally rewrite clean URLs to actual .php files
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI}.php -f
+RewriteRule ^(.+)$ $1.php [L]
+# -----------------------------
