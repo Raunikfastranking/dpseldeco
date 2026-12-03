@@ -12,6 +12,79 @@ foreach ($testimonial_data['data']['sections'] ?? [] as $section) {
 }
 $videos = array_values($videos);
 
+if (!function_exists('resolve_testimonial_video')) {
+    /**
+     * Resolve any video URL (YouTube/Shorts, Instagram, Facebook, Vimeo,
+     * uploaded/direct video files) to an embeddable source.
+     * Returns ['kind' => 'iframe'|'video', 'src' => string] or null.
+     */
+    function resolve_testimonial_video(string $url, string $api_url): ?array
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return null;
+        }
+        if (!preg_match('#^https?://#i', $url)) {
+            $url = rtrim($api_url, '/') . '/' . ltrim($url, '/');
+        }
+
+        $parts = parse_url($url);
+        $host  = strtolower($parts['host'] ?? '');
+        $path  = $parts['path'] ?? '';
+        parse_str($parts['query'] ?? '', $query);
+
+        // YouTube: watch?v=, youtu.be, /embed/, /live/, /shorts/
+        if (str_contains($host, 'youtube.com') || str_contains($host, 'youtube-nocookie.com') || str_contains($host, 'youtu.be')) {
+            $id = trim((string)($query['v'] ?? ''), '/');
+            if ($id === '' && preg_match('#/(?:embed|shorts|live|v)/([\w-]+)#', $path, $m)) {
+                $id = $m[1];
+            }
+            if ($id === '' && str_contains($host, 'youtu.be')) {
+                $id = trim($path, '/');
+            }
+            if ($id !== '') {
+                return [
+                    'kind' => 'iframe',
+                    'src'  => 'https://www.youtube.com/embed/' . $id,
+                ];
+            }
+        }
+
+        // Instagram: /reel/, /reels/, /p/, /tv/
+        if (str_contains($host, 'instagram.com') && preg_match('#/(reels?|p|tv)/([\w-]+)#i', $path, $m)) {
+            $type = strtolower($m[1]) === 'reels' ? 'reel' : strtolower($m[1]);
+            return [
+                'kind' => 'iframe',
+                'src'  => "https://www.instagram.com/{$type}/{$m[2]}/embed",
+            ];
+        }
+
+        // Facebook: /watch, /videos/, /reel/, share links, fb.watch
+        if (str_contains($host, 'facebook.com') || str_contains($host, 'fb.watch')) {
+            return [
+                'kind' => 'iframe',
+                'src'  => 'https://www.facebook.com/plugins/video.php?href=' . rawurlencode($url) . '&show_text=0',
+            ];
+        }
+
+        // Vimeo
+        if (str_contains($host, 'vimeo.com') && preg_match('#(\d+)#', $path, $m)) {
+            return [
+                'kind' => 'iframe',
+                'src'  => 'https://player.vimeo.com/video/' . $m[1],
+            ];
+        }
+
+        // Direct/uploaded video file
+        if (preg_match('/\.(mp4|webm|ogv|ogg|mov|m4v)$/i', $path)) {
+            return ['kind' => 'video', 'src' => $url];
+        }
+
+        // Any other URL: embed it directly so every video still shows
+        return ['kind' => 'iframe', 'src' => $url];
+    }
+}
+
 ?>
 <html lang="en">
 
@@ -361,28 +434,25 @@ $videos = array_values($videos);
                                     } else {
                                         $video_index = 0;
                                         foreach ($videos as $video) {
-                                            $videoUrl = $video["media_url"] ?? $video["page_link"] ?? '';
-                                            $embedUrl = "";
-
-                                            if (!empty($videoUrl) && preg_match(
-                                                '/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([^&\?\/]+)/i',
-                                                $videoUrl,
-                                                $matches
-                                            )) {
-                                                $embedUrl = "https://www.youtube.com/embed/" . $matches[1];
-                                            }
-                                            if (empty($embedUrl)) {
+                                            $videoUrl = trim($video["media_url"] ?? '') ?: trim($video["page_link"] ?? '');
+                                            $embed = resolve_testimonial_video($videoUrl, $api_url);
+                                            if ($embed === null) {
                                                 continue;
                                             }
                                             $video_index++;
                                             ?>
                                             <li class="snap-start shrink-0 w-full sm:w-[calc(50%-8px)]">
                                                 <div class="w-full rounded-2xl shadow-lg sm:p-5 p-2">
-                                                    <iframe class="w-[100%] h-[300px]" src="<?= $embedUrl ?>"
-                                                        title="Video Testimonial <?= $video_index ?>"
-                                                        frameborder="0"
-                                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                                        allowfullscreen loading="lazy"></iframe>
+                                                    <?php if ($embed['kind'] === 'video') { ?>
+                                                        <video class="w-[100%] h-[300px]" controls preload="metadata"
+                                                            playsinline src="<?= htmlspecialchars($embed['src']) ?>"></video>
+                                                    <?php } else { ?>
+                                                        <iframe class="w-[100%] h-[300px]" src="<?= htmlspecialchars($embed['src']) ?>"
+                                                            title="Video Testimonial <?= $video_index ?>"
+                                                            frameborder="0"
+                                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                            allowfullscreen loading="lazy"></iframe>
+                                                    <?php } ?>
                                                 </div>
                                             </li>
                                         <?php
